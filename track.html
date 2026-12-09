@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Track application · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body>
+  <header class="public-header">
+    <div class="public-header__inner">
+      <a class="logo" href="index.html"><span class="logo__mark">K</span><span><span class="logo__name">MutuaLink</span><span class="logo__sub">KGI-MBA</span></span></a>
+      <a href="login.html" class="text-sm">Sign in</a>
+    </div>
+  </header>
+
+  <main class="container container--narrow stack-lg">
+    <div><h1 style="font-size:24px;font-weight:700">Track your membership application</h1><p class="text-sm text-muted mt-1">Enter the application reference number from your digital receipt together with your last name.</p></div>
+    <!-- PHP: <form method="get" action="track.php"> -->
+    <form class="card card--pad form-grid form-grid--3" id="trackForm" method="get" style="align-items:end">
+      <label class="field"><span class="label">Application reference no. <b class="req">*</b></span><input class="input" name="ref" placeholder="APP-20250101-XXXXX" required></label>
+      <label class="field"><span class="label">Last name <b class="req">*</b></span><input class="input" name="lastName" required></label>
+      <button class="btn btn--primary" type="submit">Check status</button>
+    </form>
+    <div id="result" class="stack-lg"></div>
+  </main>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const form = document.getElementById('trackForm');
+      const ref = ML.qs('ref'), lastName = ML.qs('lastName');
+      ML.fillForm(form, { ref, lastName });
+      if (!ref || !lastName) return;
+      const app = ML.db.get().applications.find((a) => a.referenceNo.toUpperCase() === ref.trim().toUpperCase() && a.lastName.toLowerCase() === lastName.trim().toLowerCase());
+      if (!app) { ML.html('#result', ML.alert('error', 'No application matched the reference number and last name provided. Please check your digital receipt and try again.')); return; }
+      const needsAction = app.status === 'incomplete' || app.status === 'correction_requested';
+      ML.html('#result', `
+        <section class="card"><div class="card__header"><p class="card__title">Application ${ML.esc(app.referenceNo)}</p>${ML.badge(app.status)}</div>
+          <div class="card__body">${ML.dl([['Applicant', ML.esc(ML.fullName(app))], ['Branch', ML.esc(ML.db.branchName(app.branchId))], ['Submitted', ML.fmtDateTime(app.submittedAt)], ['Plans applied for', ML.esc(app.productCodes.join(', '))], ['Last update', ML.fmtDateTime(app.updatedAt)], ['Remarks from staff', ML.esc(app.remarks || '—')]], 3)}
+          ${needsAction ? `<div class="mt-4">${ML.alert('warn', 'Action required: please sign in to your applicant portal to review the staff remarks and resubmit your application. <a href="login.html?next=portal-application.html">Sign in</a>')}</div>` : ''}</div></section>
+        <section class="card"><div class="card__header"><p class="card__title">Status history</p></div><div class="card__body">${ML.timeline(ML.db.historyFor(app.id).map((h) => Object.assign({}, h, { by: null })))}</div></section>`);
+    })();
+  </script>
+</body>
+</html>

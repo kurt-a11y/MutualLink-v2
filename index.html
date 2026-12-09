@@ -1,0 +1,47 @@
+<html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MutuaLink · KGI-MBA Membership &amp; Loan Monitoring</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body>
+  <header class="public-header">
+    <div class="public-header__inner">
+      <a class="logo" href="index.html"><span class="logo__mark">K</span><span><span class="logo__name">MutuaLink</span><span class="logo__sub">KGI-MBA</span></span></a>
+      <nav class="btn-row">
+        <a class="btn btn--secondary" href="track.html">Track application</a>
+        <a class="btn btn--primary" href="login.html">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="sessionBanner"></div>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Kazama Grameen Inc. Mutual Benefit Association</p>
+        <h1 class="mt-4">Membership and loan monitoring, <em>connected</em> in one place.</h1>
+        <p>MutuaLink digitizes the KGI-MBA membership application, verification, member records, and loan monitoring workflows so members stay informed and operations staff spend less time on paperwork.</p>
+        <div class="btn-row mt-8">
+          <a class="btn btn--primary btn--lg" href="apply.html">Apply for membership</a>
+        </div>
+        <p class="text-xs text-muted mt-4">Covered by the Data Privacy Act of 2012 (R.A. 10173). Credit-related products follow CIC disclosure requirements under R.A. 9510.</p>
+      </div>
+      
+    </section>
+  </main>
+
+  <footer class="footer">MutuaLink · Kazama Grameen Inc. Mutual Benefit Association ·</footer>
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    // Signed-in users get a shortcut to their dashboard but can still browse the screen index.
+    (function () {
+      const u = ML.session.get(); if (!u) return;
+      ML.html('#sessionBanner', `<div class="alert alert--info mb-6">You are signed in as <strong>${ML.esc(u.fullName)}</strong> (${ML.esc(u.role)}). <a href="${ML.session.homeFor(u.role)}">Continue to your dashboard →</a> or <a href="#" id="signOutLink">sign out</a>.</div>`);
+      document.getElementById('signOutLink').addEventListener('click', (e) => { e.preventDefault(); ML.session.logout(); });
+    })();
+  </script>
+
+
+</body></html>

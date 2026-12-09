@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Loans · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body>
+  <header id="portalHeader" class="portal-header"></header>
+  <main class="portal-main">
+    <div class="page-header"><div><p class="eyebrow">Loan Monitoring · Member view</p><h1>My Loan Records</h1><p>Check your recorded loan amounts, outstanding balances, repayment schedules, payment history, and upcoming due dates.</p></div></div>
+    <div id="content"></div>
+  </main>
+  <footer class="footer">MutuaLink Member Portal · Kazama Grameen Inc. Mutual Benefit Association</footer>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const user = ML.renderPortalShell({ active: 'loans', title: 'My Loans' }); if (!user) return;
+      ML.db.refreshLoanStatuses(); const member = ML.db.memberForUser(user.id);
+      if (!member) { ML.html('#content', ML.alert('info', 'Loan records become available once your membership application is approved.')); return; }
+      const rank = { overdue: 0, active: 1, fully_paid: 2 };
+      const loans = ML.db.get().loans.filter((l) => l.memberId === member.id).sort((a, b) => rank[a.status] - rank[b.status] || String(a.nextDueDate || '9').localeCompare(String(b.nextDueDate || '9')));
+      const open = loans.filter((l) => l.status !== 'fully_paid');
+      ML.html('#content', `
+        <div class="grid grid-3 mb-6">${[ML.stat('Open loans', open.length), ML.stat('Total outstanding', ML.money(open.reduce((s, l) => s + l.outstandingBalance, 0)), null, null, 'info'), ML.stat('Total paid (all loans)', ML.money(loans.reduce((s, l) => s + l.totalPaid, 0)), null, null, 'good')].join('')}</div>
+        <section class="card"><div class="card__header"><p class="card__title">Loan accounts</p></div><div class="card__body"><div class="table-wrap"><table class="table">
+          <thead><tr><th>Loan No.</th><th>Purpose</th><th class="num">Loan amount</th><th class="num">Monthly amortization</th><th>Next due</th><th class="num">Paid</th><th class="num">Outstanding</th><th>Status</th><th></th></tr></thead>
+          <tbody>${loans.length ? loans.map((l) => `<tr><td class="mono">${l.loanNo}</td><td class="text-muted">${ML.esc(l.purpose)}</td><td class="num">${ML.money(l.principalAmount)}</td><td class="num">${ML.money(l.monthlyAmortization)}</td><td>${l.nextDueDate ? `<span class="${ML.dueClass(l.nextDueDate)}">${ML.fmtDate(l.nextDueDate)}</span><span class="sub">${ML.dueText(l.nextDueDate)}</span>` : '—'}</td><td class="num text-muted">${ML.money(l.totalPaid)}</td><td class="num text-strong">${ML.money(l.outstandingBalance)}</td><td>${ML.badge(l.status)}</td><td class="actions-cell"><a href="loan-detail.html?id=${l.id}">Details →</a></td></tr>`).join('') : ML.emptyRow(9, 'You have no loan records on file.')}</tbody></table></div></div></section>
+        <p class="text-xs text-muted mt-4">Loan information shown here is for monitoring purposes. For payment concerns or discrepancies, please contact your branch. Loan applications and releases are processed at the KGI-MBA office.</p>`);
+    })();
+  </script>
+</body>
+</html>

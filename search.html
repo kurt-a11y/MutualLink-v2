@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search &amp; Filter · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body class="shell">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="main">
+    <header id="topbar" class="topbar"></header>
+    <main class="content">
+      <div class="page-header"><div><p class="eyebrow">Search &amp; Filter</p><h1>Global Search</h1><p>Find applicant information, member profiles, application reference numbers, and loan records in one place.</p></div></div>
+      <form class="card card--pad mb-6" id="searchForm" method="get" action="search.html">
+        <div class="flex"><input class="input" name="q" placeholder="Search by name, member ID, application reference number, loan number, mobile, or email…" autofocus><button class="btn btn--primary" type="submit">Search</button></div>
+        <p class="text-xs text-muted mt-2">Need more filters? Use the <a href="members.html">member search &amp; filter</a>, <a href="applications.html">application queue</a>, or <a href="loans.html">loan monitoring</a> modules.</p>
+      </form>
+      <div class="stack-lg hidden" id="results">
+        <section class="card"><div class="card__header"><p class="card__title" id="appCount">Applications</p></div><div class="card__body"><div class="table-wrap"><table class="table"><thead><tr><th>Reference</th><th>Applicant</th><th>Branch</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody id="apps"></tbody></table></div></div></section>
+        <section class="card"><div class="card__header"><p class="card__title" id="memCount">Members</p></div><div class="card__body"><div class="table-wrap"><table class="table"><thead><tr><th>Member No.</th><th>Member</th><th>Branch</th><th>Member since</th><th>Status</th><th></th></tr></thead><tbody id="mems"></tbody></table></div></div></section>
+        <section class="card"><div class="card__header"><p class="card__title" id="loanCount">Loan records</p></div><div class="card__body"><div class="table-wrap"><table class="table"><thead><tr><th>Loan No.</th><th>Member</th><th class="num">Principal</th><th>Next due</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody id="loans"></tbody></table></div></div></section>
+      </div>
+    </main>
+    <footer class="footer">MutuaLink · Kazama Grameen Inc. Mutual Benefit Association</footer>
+  </div>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const q = ML.qs('q'); const user = ML.renderShell({ active: 'search', title: 'Search', q }); if (!user) return;
+      document.getElementById('searchForm').elements.q.value = q;
+      if (!q.trim()) return;
+      const db = ML.db.get(); const t = q.trim().toLowerCase(); const has = (arr) => arr.some((x) => String(x || '').toLowerCase().includes(t));
+      document.getElementById('results').classList.remove('hidden');
+      const apps = db.applications.filter((a) => has([a.referenceNo, a.lastName, a.firstName, `${a.firstName} ${a.lastName}`, a.email, a.mobile])).slice(0, 25);
+      const mems = db.members.filter((m) => has([m.memberNo, m.lastName, m.firstName, `${m.firstName} ${m.lastName}`, m.mobile, m.email])).slice(0, 25);
+      const loans = db.loans.map((l) => ({ l, m: ML.db.member(l.memberId) })).filter(({ l, m }) => has([l.loanNo, m.lastName, m.firstName, `${m.firstName} ${m.lastName}`, m.memberNo])).slice(0, 25);
+      ML.text('#appCount', `Applications (${apps.length})`); ML.text('#memCount', `Members (${mems.length})`); ML.text('#loanCount', `Loan records (${loans.length})`);
+      ML.html('#apps', apps.length ? apps.map((a) => `<tr><td class="mono">${a.referenceNo}</td><td>${ML.esc(ML.fullName(a))}<span class="sub">${ML.esc(a.mobile)} · ${ML.esc(a.email)}</span></td><td class="text-muted">${ML.esc(ML.db.branchName(a.branchId))}</td><td class="text-muted">${ML.fmtDateTime(a.submittedAt)}</td><td>${ML.badge(a.status)}</td><td class="actions-cell"><a href="application-review.html?id=${a.id}">Open →</a></td></tr>`).join('') : ML.emptyRow(6, 'No matching applications.'));
+      ML.html('#mems', mems.length ? mems.map((m) => `<tr><td class="mono">${m.memberNo}</td><td>${ML.esc(m.lastName)}, ${ML.esc(m.firstName)}<span class="sub">${ML.esc(m.mobile)}</span></td><td class="text-muted">${ML.esc(ML.db.branchName(m.branchId))}</td><td class="text-muted">${ML.fmtDate(m.membershipDate)}</td><td>${ML.badge(m.status)}</td><td class="actions-cell"><a href="member-profile.html?id=${m.id}">Open →</a></td></tr>`).join('') : ML.emptyRow(6, 'No matching members.'));
+      ML.html('#loans', loans.length ? loans.map(({ l, m }) => `<tr><td class="mono">${l.loanNo}</td><td>${ML.esc(m.lastName)}, ${ML.esc(m.firstName)}</td><td class="num">${ML.money(l.principalAmount)}</td><td>${ML.fmtDate(l.nextDueDate)}</td><td class="num">${ML.money(l.outstandingBalance)}</td><td>${ML.badge(l.status)}</td><td class="actions-cell"><a href="loan-detail.html?id=${l.id}">Open →</a></td></tr>`).join('') : ML.emptyRow(7, 'No matching loan records.'));
+    })();
+  </script>
+</body>
+</html>

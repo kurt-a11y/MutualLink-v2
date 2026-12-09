@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Member Records · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body class="shell">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="main">
+    <header id="topbar" class="topbar"></header>
+    <main class="content">
+      <div class="page-header">
+        <div><p class="eyebrow">Member Records</p><h1>Advanced Member Search &amp; Filtering</h1><p>Search active and historical member profiles with their related application and loan records.</p></div>
+      </div>
+
+      <!-- PHP: <form method="get" action="members.php"> -->
+      <form class="card card--pad form-grid form-grid--filters mb-6" id="filters">
+        <label class="field" style="grid-column:span 2"><span class="label">Search</span><input class="input" name="q" placeholder="Name, member ID, application ref., mobile, email"></label>
+        <label class="field"><span class="label">Member status</span><select class="select" name="status"><option value="">All</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="lapsed">Lapsed</option></select></label>
+        <label class="field"><span class="label">Branch</span><select class="select" name="branch" id="branchSelect"></select></label>
+        <label class="field"><span class="label">Membership from</span><input class="input" type="date" name="from"></label>
+        <label class="field"><span class="label">Membership to</span><input class="input" type="date" name="to"></label>
+        <label class="field"><span class="label">Plan / product</span><select class="select" name="product" id="productSelect"></select></label>
+        <div class="actions"><button class="btn btn--primary" type="submit">Search</button><a class="btn btn--secondary" href="members.html">Clear</a></div>
+      </form>
+
+      <section class="card">
+        <div class="card__header"><p class="card__title" id="count">0 member record(s)</p></div>
+        <div class="card__body"><div class="table-wrap"><table class="table">
+          <thead><tr><th>Member No.</th><th>Member</th><th>Branch</th><th>Membership date</th><th>Plans</th><th>Status</th><th>Loans</th><th>Actions</th></tr></thead>
+          <tbody id="rows"></tbody></table></div></div>
+      </section>
+    </main>
+    <footer class="footer">MutuaLink · Kazama Grameen Inc. Mutual Benefit Association</footer>
+  </div>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const user = ML.renderShell({ active: 'members', title: 'Member Records' }); if (!user) return;
+      const db = ML.db.get(); const form = document.getElementById('filters');
+      document.getElementById('branchSelect').innerHTML = ML.options([{ value: '', label: 'All branches' }].concat(db.branches.map((b) => ({ value: b.id, label: b.name }))), ML.qs('branch'));
+      document.getElementById('productSelect').innerHTML = ML.options([{ value: '', label: 'Any product' }].concat(db.products.map((p) => ({ value: p.code, label: `${p.code} · ${p.name}` }))), ML.qs('product'));
+      ML.fillForm(form, { q: ML.qs('q'), status: ML.qs('status'), from: ML.qs('from'), to: ML.qs('to') });
+
+      function render() {
+        const f = ML.formData(form); const q = f.q.toLowerCase();
+        const rows = db.members.filter((m) => {
+          const app = ML.db.application(m.applicationId);
+          if (q && ![m.memberNo, m.lastName, m.firstName, `${m.firstName} ${m.lastName}`, m.mobile, m.email, app && app.referenceNo].some((x) => String(x || '').toLowerCase().includes(q))) return false;
+          if (f.status && m.status !== f.status) return false;
+          if (f.branch && m.branchId !== Number(f.branch)) return false;
+          if (f.from && m.membershipDate < f.from) return false;
+          if (f.to && m.membershipDate > f.to) return false;
+          if (f.product && !m.productCodes.includes(f.product)) return false;
+          return true;
+        }).sort((a, b) => b.membershipDate.localeCompare(a.membershipDate));
+        ML.text('#count', `${rows.length} member record(s)`);
+        ML.html('#rows', rows.length ? rows.map((m) => {
+          const app = ML.db.application(m.applicationId); const loans = db.loans.filter((l) => l.memberId === m.id); const open = loans.filter((l) => l.status !== 'fully_paid').length;
+          return `<tr>
+            <td class="mono">${m.memberNo}</td>
+            <td><span class="text-strong">${ML.esc(m.lastName)}, ${ML.esc(m.firstName)} ${ML.esc(m.middleName || '')}</span><span class="sub">${ML.esc(m.mobile)} · App. ${app ? app.referenceNo : '—'}</span></td>
+            <td class="text-muted">${ML.esc(ML.db.branchName(m.branchId))}</td><td class="text-muted">${ML.fmtDate(m.membershipDate)}</td>
+            <td class="text-xs text-muted">${ML.esc(m.productCodes.join(', '))}</td><td>${ML.badge(m.status)}</td>
+            <td class="text-muted">${loans.length} total${open ? ` · ${open} open` : ''}</td>
+            <td class="actions-cell"><a href="member-profile.html?id=${m.id}">View profile</a><span class="sep">|</span><a href="member-profile.html?id=${m.id}#update">Update</a><span class="sep">|</span><a href="loans.html?member=${m.id}">Loans</a></td></tr>`;
+        }).join('') : ML.emptyRow(8, 'No member records match the current filters.'));
+      }
+      form.addEventListener('submit', (e) => { e.preventDefault(); ML.setParams(ML.formData(form)); render(); });
+      render();
+    })();
+  </script>
+</body>
+</html>

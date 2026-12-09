@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body class="auth">
+  <section class="auth__brand">
+    <a class="logo logo--dark" href=><span class="logo__mark">K</span><span><span class="logo__name">MutuaLink</span><span class="logo__sub">KGI-MBA</span></span></a>
+    <div>
+      <h1>Centralized access for operations staff, administrators, and members.</h1>
+      <p class="mt-4" style="max-width:460px">Sign in with your assigned employee ID or username. Your role is verified against the database and you are redirected to the appropriate dashboard.</p>
+      <ul>
+        <li>• Secure password verification and server-side session management</li>
+        <li>• Role-based module access with full audit logging</li>
+        <li>• Password recovery through a verification process</li>
+      </ul>
+    </div>
+    <p class="text-xs" style="color:rgba(167,243,208,.6)">Kazama Grameen Inc. Mutual Benefit Association</p>
+  </section>
+
+  <section class="auth__panel">
+    <div class="auth__box">
+      <div class="hide-md mb-6" style="display:none"></div>
+      <h2>Sign in to MutuaLink</h2>
+      <p class="text-sm text-muted mt-1">Operations staff, administrators, and returning applicants or members.</p>
+
+      <!-- PHP: <form method="post" action="login.php"> -->
+      <form id="loginForm" class="card card--pad stack mt-6" novalidate>
+        <div id="loginError"></div>
+        <label class="field"><span class="label">Employee ID or Username <b class="req">*</b></span>
+          <input class="input" name="username" autocomplete="username" placeholder="e.g. KGI-OPS-014 or staff01" required></label>
+        <label class="field"><span class="label">Password <b class="req">*</b></span>
+          <input class="input" type="password" name="password" autocomplete="current-password" required></label>
+        <div class="flex between text-sm"><a href="forgot-password.html">Forgot password?</a><a href="track.html">Track an application</a></div>
+        <button class="btn btn--primary btn--block" type="submit" id="loginBtn">Sign in</button>
+      </form>
+
+      <p class="text-center text-sm text-muted mt-6">New to KGI-MBA? <a href="apply.html">Apply for membership online</a></p>
+    </div>
+  </section>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const existing = ML.session.get();
+      if (existing) { location.replace(ML.session.homeFor(existing.role)); return; }
+      const form = document.getElementById('loginForm');
+      const next = ML.qs('next');
+
+      document.querySelectorAll('.demo-creds tbody tr').forEach((tr) => tr.addEventListener('click', () => {
+        form.elements.username.value = tr.dataset.u; form.elements.password.value = tr.dataset.p; form.elements.password.focus();
+      }));
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const username = form.elements.username.value.trim(); const password = form.elements.password.value;
+        if (!username || !password) { ML.html('#loginError', ML.alert('error', 'Please enter your employee ID / username and password.')); return; }
+        const btn = document.getElementById('loginBtn'); btn.disabled = true; btn.textContent = 'Verifying…';
+        const res = ML.session.login(username, password);
+        if (res.error) { ML.html('#loginError', ML.alert('error', res.error)); btn.disabled = false; btn.textContent = 'Sign in'; return; }
+        // Honour ?next= only when it is a local page appropriate for the role.
+        const staff = ML.session.isStaff(res.user.role);
+        const safeNext = /^[a-z-]+\.html(\?.*)?$/i.test(next) && (staff ? !next.startsWith('portal') : next.startsWith('portal'));
+        location.href = safeNext ? next : ML.session.homeFor(res.user.role);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Report Generation · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body class="shell">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="main">
+    <header id="topbar" class="topbar"></header>
+    <main class="content">
+      <div class="page-header print-hidden"><div><p class="eyebrow">Report Generation</p><h1>Generate Membership &amp; Loan Reports</h1><p>Select reporting parameters, preview the results, then download a print-ready PDF or an Excel-compatible export.</p></div></div>
+
+      <div class="grid grid-form">
+        <!-- PHP: <form method="get" action="reports.php"> · export buttons call report-export.php?format=pdf|csv -->
+        <section class="card print-hidden"><div class="card__header"><p class="card__title">Report parameters</p></div>
+          <div class="card__body"><form id="paramsForm" class="stack" novalidate>
+            <label class="field"><span class="label">Report type <b class="req">*</b></span><select class="select" name="type" id="typeSelect"></select></label>
+            <label class="field"><span class="label">Branch location</span><select class="select" name="branchId" id="branchSelect"></select></label>
+            <div class="form-grid" style="gap:12px"><label class="field"><span class="label">Date from</span><input class="input" type="date" name="from"></label><label class="field"><span class="label">Date to</span><input class="input" type="date" name="to"></label></div>
+            <label class="field"><span class="label">Application / membership status</span><select class="select" name="status" id="statusSelect"></select><span class="hint">Used by membership reports</span></label>
+            <label class="field"><span class="label">Membership category / product</span><select class="select" name="product" id="productSelect"></select></label>
+            <label class="field"><span class="label">Loan status</span><select class="select" name="loanStatus" id="loanStatusSelect"></select><span class="hint">Used by loan reports</span></label>
+            <button class="btn btn--primary btn--block" type="submit">Generate preview</button>
+            <p class="text-xs text-muted" id="typeDesc"></p>
+          </form></div></section>
+
+        <div class="stack" id="previewWrap">
+          <section class="card"><div class="card__body text-center" style="padding:48px 20px"><p class="text-lg text-strong">Select parameters and generate a preview</p><p class="text-sm text-muted mt-1">Available reports: approved member lists, pending applications, incomplete application summaries, loan account listings, repayment summaries, outstanding balances, and overdue loans.</p></div></section>
+        </div>
+      </div>
+    </main>
+    <footer class="footer">MutuaLink · Kazama Grameen Inc. Mutual Benefit Association</footer>
+  </div>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/reports.js"></script>
+  <script>
+    (function () {
+      const user = ML.renderShell({ active: 'reports', title: 'Report Generation' }); if (!user) return;
+      const db = ML.db.get(); const form = document.getElementById('paramsForm');
+      const grouped = (kind) => ML.reports.TYPES.filter((t) => t.kind === kind).map((t) => `<option value="${t.value}">${t.label}</option>`).join('');
+      document.getElementById('typeSelect').innerHTML = `<optgroup label="Membership reports">${grouped('membership')}</optgroup><optgroup label="Loan reports">${grouped('loan')}</optgroup>`;
+      document.getElementById('branchSelect').innerHTML = ML.options([{ value: '', label: 'All branches' }].concat(db.branches.map((b) => ({ value: b.id, label: b.name }))));
+      document.getElementById('statusSelect').innerHTML = `<option value="">Default for report</option><optgroup label="Member status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="lapsed">Lapsed</option></optgroup><optgroup label="Application status">${ML.APPLICATION_STATUSES.map((s) => `<option value="${s}">${ML.statusLabel(s)}</option>`).join('')}</optgroup>`;
+      document.getElementById('productSelect').innerHTML = ML.options([{ value: '', label: 'All products' }].concat(db.products.map((p) => ({ value: p.code, label: `${p.code} · ${p.name}` }))));
+      document.getElementById('loanStatusSelect').innerHTML = ML.options([{ value: '', label: 'Default for report' }].concat(ML.LOAN_STATUSES.map((s) => ({ value: s, label: ML.statusLabel(s) }))));
+      ML.fillForm(form, { type: ML.qs('type'), branchId: ML.qs('branchId'), from: ML.qs('from'), to: ML.qs('to'), status: ML.qs('status'), product: ML.qs('product'), loanStatus: ML.qs('loanStatus') });
+      const describe = () => ML.text('#typeDesc', (ML.reports.TYPES.find((t) => t.value === form.elements.type.value) || {}).description || '');
+      form.elements.type.addEventListener('change', describe); describe();
+
+      let current = null;
+      function generate() {
+        const params = ML.formData(form); ML.setParams(Object.assign({ preview: '1' }, params));
+        current = ML.reports.build(params, user.fullName);
+        ML.db.audit(user, 'REPORT_GENERATED', 'report', params.type, { rows: current.rows.length, params }); ML.db.save();
+        ML.html('#previewWrap', `
+          <section class="card">
+            <div class="card__header"><div><p class="card__title">${ML.esc(current.title)}</p><p class="card__desc">${current.rows.length} record(s) · Generated ${ML.fmtDateTime(current.generatedAt)} by ${ML.esc(current.generatedBy)}</p></div>
+              <div class="btn-row print-hidden"><button class="btn btn--primary" id="pdfBtn" type="button">⬇ Download PDF</button><button class="btn btn--secondary" id="csvBtn" type="button">⬇ Export Excel (CSV)</button></div></div>
+            <div class="card__body">
+              <div class="print-only report-print-header"><p class="text-strong" style="color:var(--brand-800)">${ML.ORG}</p><p class="text-xs text-muted">MutuaLink Report Generation Module</p><h2 class="mt-2" style="font-size:18px">${ML.esc(current.title)}</h2><p class="text-xs text-muted">Generated ${ML.fmtDateTime(current.generatedAt)} by ${ML.esc(current.generatedBy)} · For authorized KGI-MBA personnel only</p></div>
+              <div class="flex wrap mb-4">${current.filters.map((f) => `<span class="pill"><strong>${ML.esc(f[0])}:</strong> ${ML.esc(f[1])}</span>`).join('')}</div>
+              ${ML.reports.tableHTML(current)}
+            </div>
+          </section>
+          <div class="alert alert--info print-hidden">Generated reports are available only to authorized users and each export is recorded in the system audit log. "Download PDF" opens the browser print dialog (choose <em>Save as PDF</em>); the PHP build streams a DOMPDF/TCPDF document instead.</div>`);
+        document.getElementById('pdfBtn').addEventListener('click', () => window.print());
+        document.getElementById('csvBtn').addEventListener('click', () => ML.downloadCsv(`mutualink_${params.type}_${ML.today()}.csv`, ML.reports.csvLines(current)));
+      }
+      form.addEventListener('submit', (e) => { e.preventDefault(); generate(); });
+      if (ML.qs('preview')) generate();
+    })();
+  </script>
+</body>
+</html>

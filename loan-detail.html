@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Loan Record · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body class="shell">
+  <!-- Staff view renders the sidebar shell; member view renders the portal header (role-aware, same page) -->
+  <aside id="sidebar" class="sidebar hidden"></aside>
+  <div class="main">
+    <header id="topbar" class="topbar hidden"></header>
+    <header id="portalHeader" class="portal-header hidden"></header>
+    <main class="content" id="page">
+      <div class="page-header">
+        <div><p class="eyebrow" id="eyebrow">Loan Monitoring</p><h1 id="title">Loan</h1><p id="subtitle"></p></div>
+        <div class="page-header__actions" id="headerActions"></div>
+      </div>
+      <div class="grid grid-side" id="layout">
+        <div class="stack-lg">
+          <div class="grid grid-4" id="stats"></div>
+          <section class="card"><div class="card__header"><p class="card__title">Loan information</p><span id="statusBadge"></span></div><div class="card__body"><div id="info"></div>
+            <div class="mt-4"><div class="flex between text-xs text-muted"><span>Repayment progress</span><span id="progressPct"></span></div><div class="progress"><div class="progress__bar" id="progressBar" style="width:0"></div></div></div></div></section>
+          <div class="grid grid-2 gap-lg">
+            <section class="card"><div class="card__header"><div><p class="card__title">Repayment schedule</p><p class="card__desc">Amortization schedule with installment status</p></div></div>
+              <div class="card__body"><div class="table-wrap"><table class="table table--compact"><thead><tr><th>#</th><th>Due date</th><th class="num">Amount due</th><th class="num">Paid</th><th>Paid on</th><th>Status</th></tr></thead><tbody id="schedule"></tbody></table></div></div></section>
+            <section class="card"><div class="card__header"><div><p class="card__title">Payment history</p><p class="card__desc">Recorded payments and official receipts</p></div></div>
+              <div class="card__body"><div class="table-wrap"><table class="table table--compact"><thead><tr><th>Date</th><th>OR No.</th><th>Method</th><th class="num">Amount</th><th>Remarks</th><th>Recorded by</th></tr></thead><tbody id="payments"></tbody></table></div></div></section>
+          </div>
+        </div>
+        <div class="stack-lg" id="sidePanel">
+          <section class="card"><div class="card__header"><div><p class="card__title">Record a payment</p><p class="card__desc">Posts a payment against the earliest unpaid installments</p></div></div>
+            <div class="card__body" id="paymentBox">
+              <!-- PHP: <form method="post" action="loan-payment.php"> -->
+              <form id="paymentForm" class="stack-sm" novalidate>
+                <div id="paymentMsg"></div>
+                <div class="form-grid" style="gap:12px">
+                  <label class="field"><span class="label">Amount (PHP) <b class="req">*</b></span><input class="input" type="number" step="0.01" min="0.01" name="amount" required></label>
+                  <label class="field"><span class="label">Payment date <b class="req">*</b></span><input class="input" type="date" name="paymentDate" required></label>
+                  <label class="field"><span class="label">Official receipt no. <b class="req">*</b></span><input class="input" name="receiptNo" placeholder="OR-00000" required></label>
+                  <label class="field"><span class="label">Payment method</span><select class="select" name="method"><option>Cash</option><option>GCash</option><option>Bank transfer</option><option>Center collection</option></select></label>
+                </div>
+                <label class="field"><span class="label">Remarks</span><input class="input" name="remarks"></label>
+                <div><button class="btn btn--primary" type="submit">Post payment record</button></div>
+              </form>
+            </div></section>
+          <div class="alert alert--info">Loan application, approval, and disbursement are handled outside MutuaLink. This module only records and monitors existing loan accounts.</div>
+        </div>
+      </div>
+    </main>
+    <footer class="footer">MutuaLink · Kazama Grameen Inc. Mutual Benefit Association</footer>
+  </div>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const session = ML.session.require(); if (!session) return;
+      const staff = ML.session.isStaff(session.role);
+      let user;
+      if (staff) { document.getElementById('sidebar').classList.remove('hidden'); document.getElementById('topbar').classList.remove('hidden'); user = ML.renderShell({ active: 'loans', title: 'Loan Record' }); }
+      else { document.body.classList.remove('shell'); document.getElementById('portalHeader').classList.remove('hidden'); document.getElementById('page').className = 'portal-main'; user = ML.renderPortalShell({ active: 'loans', title: 'Loan Record' }); }
+      if (!user) return;
+      ML.db.refreshLoanStatuses();
+      const id = Number(ML.qs('id')) || 1; const form = document.getElementById('paymentForm'); form.elements.paymentDate.value = ML.today(); form.elements.paymentDate.max = ML.today();
+      if (!staff) { document.getElementById('sidePanel').remove(); document.getElementById('layout').className = 'stack-lg'; }
+
+      function render() {
+        const loan = ML.db.loan(id); const m = loan && ML.db.member(loan.memberId);
+        // Members may only view their own loan records.
+        if (!loan || !m || (!staff && m.userId !== session.id)) { ML.html('#page', ML.alert('error', 'Loan record not found.') + '<p class="mt-4"><a href="' + (staff ? 'loans.html' : 'portal-loans.html') + '">← Back</a></p>'); return; }
+        const sched = ML.db.schedulesFor(loan.id), pays = ML.db.paymentsFor(loan.id), today = ML.today();
+        const paidCount = sched.filter((s) => s.status === 'paid').length, overdue = sched.filter((s) => s.status === 'overdue');
+        const overdueAmt = overdue.reduce((s, x) => s + x.amountDue - x.paidAmount, 0);
+        const progress = loan.totalPayable > 0 ? Math.min(100, Math.round((loan.totalPaid / loan.totalPayable) * 100)) : 0;
+        const nextDays = loan.nextDueDate ? ML.daysBetween(today, loan.nextDueDate) : null;
+        ML.text('#eyebrow', `Loan Monitoring · ${staff ? 'Staff' : 'Member'} view`);
+        ML.text('#title', `Loan ${loan.loanNo}`);
+        ML.text('#subtitle', staff ? `${m.firstName} ${m.lastName} · ${m.memberNo} · ${ML.db.branchName(m.branchId)}` : loan.purpose || '');
+        ML.html('#headerActions', staff ? `<a href="member-profile.html?id=${m.id}">View member profile</a><a href="loans.html">← Back to loans</a>` : `<a href="portal-loans.html">← Back to my loans</a>`);
+        ML.html('#stats', [
+          ML.stat('Outstanding balance', ML.money(loan.outstandingBalance), `of ${ML.money(loan.totalPayable)} total payable`, null, loan.status === 'fully_paid' ? 'good' : 'info'),
+          ML.stat('Next payment due', loan.nextDueDate ? ML.fmtDate(loan.nextDueDate) : '—', nextDays === null ? 'No remaining installments' : nextDays < 0 ? `${Math.abs(nextDays)} day(s) past due` : nextDays === 0 ? 'Due today' : `In ${nextDays} day(s) · ${ML.money(loan.monthlyAmortization)}`, null, nextDays !== null && nextDays < 0 ? 'danger' : nextDays !== null && nextDays <= 7 ? 'warn' : ''),
+          ML.stat('Installments paid', `${paidCount} / ${loan.termMonths}`, `${progress}% of total repaid`, null, 'good'),
+          ML.stat('Overdue amount', ML.money(overdueAmt), `${overdue.length} missed installment(s)`, null, overdue.length ? 'danger' : ''),
+        ].join(''));
+        ML.html('#statusBadge', ML.badge(loan.status, 'badge--lg'));
+        ML.html('#info', ML.dl([
+          ['Loan No.', `<span class="mono">${loan.loanNo}</span>`], ['Member', ML.esc(`${m.firstName} ${m.lastName} (${m.memberNo})`)], ['Branch', ML.esc(ML.db.branchName(m.branchId))], ['Purpose', ML.esc(loan.purpose)],
+          ['Recorded loan amount', ML.money(loan.principalAmount)], ['Interest rate (p.a., flat)', `${loan.interestRate.toFixed(2)}%`], ['Term', `${loan.termMonths} monthly installments`], ['Monthly amortization', ML.money(loan.monthlyAmortization)],
+          ['Release date', ML.fmtDate(loan.releaseDate)], ['Maturity date', ML.fmtDate(loan.maturityDate)], ['Total paid to date', ML.money(loan.totalPaid)], ['Total payable', ML.money(loan.totalPayable)],
+        ], 4));
+        ML.text('#progressPct', `${progress}%`); const bar = document.getElementById('progressBar'); bar.style.width = `${progress}%`; bar.classList.toggle('progress__bar--danger', loan.status === 'overdue');
+        ML.html('#schedule', sched.map((s) => `<tr class="${s.status === 'overdue' ? 'is-overdue' : s.dueDate === loan.nextDueDate ? 'is-next' : ''}"><td class="text-muted">${s.installmentNo}</td><td>${ML.fmtDate(s.dueDate)}</td><td class="num">${ML.money(s.amountDue)}</td><td class="num text-muted">${ML.money(s.paidAmount)}</td><td class="text-muted">${ML.fmtDate(s.paidDate)}</td><td>${ML.badge(s.status)}</td></tr>`).join(''));
+        ML.html('#payments', pays.length ? pays.map((p) => `<tr><td>${ML.fmtDate(p.paymentDate)}</td><td class="mono">${ML.esc(p.receiptNo)}</td><td class="text-muted">${ML.esc(p.method)}</td><td class="num text-strong">${ML.money(p.amount)}</td><td class="text-xs text-muted">${ML.esc(p.remarks || '—')}</td><td class="text-xs text-muted">${ML.esc(p.recordedById ? ML.db.userName(p.recordedById) : '—')}<span class="sub">${ML.fmtDateTime(p.createdAt)}</span></td></tr>`).join('') : ML.emptyRow(6, 'No payments recorded yet.'));
+        if (staff) {
+          if (loan.status === 'fully_paid') ML.html('#paymentBox', ML.alert('success', 'This loan is fully paid. No further payments can be recorded.'));
+          else form.elements.amount.max = loan.outstandingBalance;
+        }
+      }
+      form.addEventListener('submit', (e) => {
+        e.preventDefault(); const f = ML.formData(form);
+        try {
+          const loan = ML.db.applyPayment({ loanId: id, amount: Number(f.amount), paymentDate: f.paymentDate || ML.today(), receiptNo: f.receiptNo, method: f.method, remarks: f.remarks, actor: user });
+          form.reset(); form.elements.paymentDate.value = ML.today(); render();
+          ML.html('#paymentMsg', ML.alert('success', `Payment of ${ML.amount(f.amount)} posted. Outstanding balance is now ${ML.amount(loan.outstandingBalance)}.`)); ML.toast('Payment posted.', 'success');
+        } catch (err) { ML.html('#paymentMsg', ML.alert('error', err.message)); }
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System Security · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body class="shell">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="main">
+    <header id="topbar" class="topbar"></header>
+    <main class="content">
+      <div class="page-header"><div><p class="eyebrow">System Security</p><h1>Accounts, Access Control &amp; Audit Trail</h1><p>Manage staff accounts, enforce role-based access, and review security-relevant activity.</p></div></div>
+      <div class="grid grid-4 mb-6" id="stats"></div>
+      <div class="grid grid-side--wide">
+        <div class="stack-lg">
+          <section class="card"><div class="card__header"><div><p class="card__title">User accounts</p><p class="card__desc">Role determines which modules and records a user may access</p></div></div>
+            <div class="card__body"><div class="table-wrap"><table class="table"><thead><tr><th>User</th><th>Role</th><th>Employee ID</th><th>Branch</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead><tbody id="users"></tbody></table></div></div></section>
+          <section class="card"><div class="card__header"><div><p class="card__title">Audit trail</p><p class="card__desc">Most recent 60 security and data-change events</p></div></div>
+            <div class="card__body"><div class="table-wrap"><table class="table table--compact"><thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead><tbody id="audit"></tbody></table></div></div></section>
+        </div>
+        <div class="stack-lg">
+          <section class="card"><div class="card__header"><div><p class="card__title">Create staff account</p><p class="card__desc">Operations staff and administrator accounts</p></div></div>
+            <div class="card__body">
+              <!-- PHP: <form method="post" action="user-create.php"> (hash with password_hash()) -->
+              <form id="userForm" class="stack-sm" novalidate>
+                <div id="userMsg"></div>
+                <div class="form-grid" style="gap:12px">
+                  <label class="field"><span class="label">Full name <b class="req">*</b></span><input class="input" name="fullName" required></label>
+                  <label class="field"><span class="label">Username <b class="req">*</b></span><input class="input" name="username" required></label>
+                  <label class="field"><span class="label">Employee ID</span><input class="input" name="employeeId" placeholder="KGI-OPS-000"></label>
+                  <label class="field"><span class="label">Email</span><input class="input" type="email" name="email"></label>
+                  <label class="field"><span class="label">Role <b class="req">*</b></span><select class="select" name="role"><option value="staff">Operations Staff</option><option value="admin">System Administrator</option></select></label>
+                  <label class="field"><span class="label">Branch</span><select class="select" name="branchId" id="branchSelect"></select></label>
+                  <label class="field span-2"><span class="label">Temporary password <b class="req">*</b></span><input class="input" name="password" minlength="8" required><span class="hint">Minimum of 8 characters. The user should change it via account recovery.</span></label>
+                </div>
+                <div><button class="btn btn--primary" type="submit">Create account</button></div>
+              </form>
+            </div></section>
+          <section class="card"><div class="card__header"><p class="card__title">Security controls in effect</p></div><div class="card__body"><ul class="text-sm" style="padding-left:18px;color:var(--slate-700)">
+            <li>Passwords hashed (PHP <code class="code">password_hash()</code> / verified with <code class="code">password_verify()</code>).</li>
+            <li class="mt-1">Server-side sessions (<code class="code">$_SESSION</code>); HTTP-only cookies; regeneration on login.</li>
+            <li class="mt-1">Role-based access: staff modules, admin-only security module, members restricted to their own records.</li>
+            <li class="mt-1">Password recovery requires a time-limited verification code; all sessions are revoked on reset.</li>
+            <li class="mt-1">Status changes, document verification, member updates, payments, and report exports are audit-logged.</li></ul></div></section>
+        </div>
+      </div>
+    </main>
+    <footer class="footer">MutuaLink · Kazama Grameen Inc. Mutual Benefit Association</footer>
+  </div>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const admin = ML.renderShell({ active: 'security', title: 'System Security', roles: ['admin'] }); if (!admin) return;
+      const db = ML.db.get(); const ROLE = { admin: 'System Administrator', staff: 'Operations Staff', member: 'Member', applicant: 'Applicant' };
+      document.getElementById('branchSelect').innerHTML = ML.options([{ value: '', label: '— None —' }].concat(db.branches.map((b) => ({ value: b.id, label: b.name }))));
+      function render() {
+        const users = db.users.slice().sort((a, b) => a.role.localeCompare(b.role) || a.fullName.localeCompare(b.fullName));
+        const failed = db.audit.filter((a) => a.action === 'LOGIN_FAILED').length;
+        ML.html('#stats', [ML.stat('User accounts', users.length), ML.stat('Staff & admin accounts', users.filter((u) => ML.session.isStaff(u.role)).length, null, null, 'info'), ML.stat('Active sessions', ML.session.get() ? 1 : 0, 'Prototype counts this browser only', null, 'good'), ML.stat('Failed sign-in attempts', failed, null, null, failed ? 'warn' : '')].join(''));
+        ML.html('#users', users.map((u) => `<tr><td><span class="text-strong">${ML.esc(u.fullName)}</span><span class="sub">${ML.esc(u.username)}${u.email ? ' · ' + ML.esc(u.email) : ''}</span></td><td>${ROLE[u.role]}</td><td class="mono">${ML.esc(u.employeeId || '—')}</td><td class="text-muted">${ML.esc(u.branchId ? ML.db.branchName(u.branchId) : '—')}</td><td class="text-muted">${ML.fmtDateTime(u.lastLoginAt)}</td><td>${u.isActive ? ML.badge('active') : ML.badge('deactivated')}</td><td class="actions-cell">${u.id === admin.id ? '' : `<button class="btn btn--link ${u.isActive ? 'text-danger' : ''}" data-toggle="${u.id}">${u.isActive ? 'Deactivate' : 'Reactivate'}</button>`}</td></tr>`).join(''));
+        ML.html('#audit', db.audit.slice(0, 60).map((l) => `<tr><td class="nowrap text-xs text-muted">${ML.fmtDateTime(l.createdAt)}</td><td>${ML.esc(l.actorName || 'System')}</td><td><span class="code">${ML.esc(l.action)}</span></td><td class="text-xs text-muted">${ML.esc(l.entityType)}${l.entityId ? ' #' + ML.esc(l.entityId) : ''}</td><td class="mono text-muted" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${ML.esc(l.details ? JSON.stringify(l.details) : '')}">${ML.esc(l.details ? JSON.stringify(l.details) : '—')}</td></tr>`).join('') || ML.emptyRow(5, 'No audit events yet.'));
+      }
+      document.getElementById('users').addEventListener('click', (e) => { const b = e.target.closest('[data-toggle]'); if (!b) return; ML.db.toggleUser(Number(b.dataset.toggle), admin); render(); ML.toast('Account status updated.', 'success'); });
+      document.getElementById('userForm').addEventListener('submit', (e) => {
+        e.preventDefault(); const f = e.target; const res = ML.db.createUser(ML.formData(f), admin);
+        ML.html('#userMsg', ML.alert(res.error ? 'error' : 'success', res.error || res.success)); if (!res.error) { f.reset(); render(); }
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

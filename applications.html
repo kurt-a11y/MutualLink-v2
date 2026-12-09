@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Application Review · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body class="shell">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="main">
+    <header id="topbar" class="topbar"></header>
+    <main class="content" id="page">
+      <div class="page-header">
+        <div><p class="eyebrow">Application Review &amp; Verification</p><h1 id="title">Application</h1><p id="subtitle"></p></div>
+        <div class="page-header__actions"><span id="statusBadge"></span><a href="applications.html">← Back to queue</a></div>
+      </div>
+
+      <div class="grid grid-side">
+        <div class="stack-lg">
+          <section class="card"><div class="card__header"><div><p class="card__title">Applicant information</p><p class="card__desc">Section A of KGI-MBA Form No. 01</p></div></div><div class="card__body" id="applicantInfo"></div></section>
+          <section class="card"><div class="card__header"><p class="card__title">Selected membership plans</p></div><div class="card__body"><ul class="grid grid-2" id="plans" style="list-style:none;padding:0"></ul></div></section>
+          <div class="grid grid-2 gap-lg">
+            <section class="card"><div class="card__header"><p class="card__title">Legal spouse</p></div><div class="card__body" id="spouse"></div></section>
+            <section class="card"><div class="card__header"><p class="card__title">Dependents</p></div><div class="card__body" id="dependents"></div></section>
+          </div>
+          <section class="card"><div class="card__header"><p class="card__title">Beneficiary designations</p></div><div class="card__body">
+            <div class="table-wrap"><table class="table"><thead><tr><th>Type</th><th>Name</th><th>Relationship</th><th>Date of birth</th><th class="num">Share</th></tr></thead><tbody id="beneficiaries"></tbody></table></div>
+            <p class="text-xs mt-2" id="beneficiaryCheck"></p></div></section>
+          <section class="card"><div class="card__header"><div><p class="card__title">Supporting documents</p><p class="card__desc">Verify uploaded identification and civil-status documents</p></div></div><div class="card__body">
+            <div class="table-wrap"><table class="table"><thead><tr><th>Document</th><th>File</th><th>Uploaded</th><th>Verification</th><th>Action</th></tr></thead><tbody id="documents"></tbody></table></div></div></section>
+          <section class="card"><div class="card__header"><p class="card__title">Declarations &amp; consent</p></div><div class="card__body" id="consents"></div></section>
+        </div>
+
+        <div class="stack-lg">
+          <section class="card"><div class="card__header"><div><p class="card__title">Review decision</p><p class="card__desc" id="reviewerLine">Not yet reviewed</p></div></div>
+            <div class="card__body stack" id="decision"></div></section>
+          <section class="card"><div class="card__header"><div><p class="card__title">Status history</p><p class="card__desc">Audit record of changes</p></div></div><div class="card__body" id="history"></div></section>
+        </div>
+      </div>
+    </main>
+    <footer class="footer">MutuaLink · Kazama Grameen Inc. Mutual Benefit Association</footer>
+  </div>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const user = ML.renderShell({ active: 'applications', title: 'Application Review' }); if (!user) return;
+      const id = Number(ML.qs('id')) || (ML.db.get().applications.find((a) => a.status === 'under_review') || {}).id;
+      const esc = ML.esc;
+
+      function render() {
+        const a = ML.db.application(id);
+        if (!a) { ML.html('#page', ML.alert('error', 'Application not found.')); return; }
+        const finalized = a.status === 'approved' || a.status === 'rejected';
+        ML.text('#title', ML.fullName(a));
+        ML.text('#subtitle', `Reference ${a.referenceNo} · Submitted ${ML.fmtDateTime(a.submittedAt)} · ${ML.db.branchName(a.branchId)}`);
+        ML.html('#statusBadge', ML.badge(a.status, 'badge--lg'));
+        ML.html('#applicantInfo', ML.dl([
+          ['Full name', esc(`${a.lastName}, ${a.firstName} ${a.middleName || ''} ${a.suffix || ''}`)], ['Date of birth / Age', `${ML.fmtDate(a.birthDate)} (${ML.age(a.birthDate)} yrs)`], ['Place of birth', esc(a.birthPlace)],
+          ['Gender', esc(a.gender)], ['Civil status', esc(a.civilStatus)], ['Nationality', esc(a.nationality)],
+          ['Address', esc([a.address, a.barangay, a.city, a.province, a.zipCode].filter(Boolean).join(', '))], ['Mobile', esc(a.mobile)], ['Email', esc(a.email)],
+          ['Occupation', esc(a.occupation)], ['Monthly income', a.monthlyIncome ? ML.money(a.monthlyIncome) : '—'], ['Branch', esc(ML.db.branchName(a.branchId))],
+        ], 3));
+        ML.html('#plans', a.productCodes.map((c) => `<li class="pill" style="border-radius:8px;padding:8px 12px"><span class="mono text-muted">${c}</span> · ${esc(ML.db.productName(c))}</li>`).join(''));
+        ML.html('#spouse', a.spouse ? ML.dl([['Name', esc(`${a.spouse.firstName} ${a.spouse.middleName || ''} ${a.spouse.lastName}`)], ['Date of birth', ML.fmtDate(a.spouse.birthDate)], ['Occupation', esc(a.spouse.occupation)], ['Contact', esc(a.spouse.contactNo)]], 2) : `<div class="empty">Not applicable (${esc(a.civilStatus)}).</div>`);
+        ML.html('#dependents', a.dependents.length ? `<div class="list-divided">${a.dependents.map((d) => `<div class="flex between"><span>${esc(d.name)} <span class="text-muted">· ${esc(d.relationship)}</span></span><span class="text-muted">${ML.fmtDate(d.birthDate)}</span></div>`).join('')}</div>` : '<div class="empty">No dependents declared.</div>');
+        ML.html('#beneficiaries', a.beneficiaries.map((b) => `<tr><td style="text-transform:capitalize">${b.type}</td><td class="text-strong">${esc(b.name)}</td><td>${esc(b.relationship)}</td><td>${ML.fmtDate(b.birthDate)}</td><td class="num">${b.sharePercent}%</td></tr>`).join(''));
+        const share = a.beneficiaries.filter((b) => b.type === 'primary').reduce((s, b) => s + b.sharePercent, 0);
+        ML.html('#beneficiaryCheck', share === 100 ? '<span class="text-good">✓ Primary beneficiary shares total 100%.</span>' : `<span class="text-danger">⚠ Primary beneficiary shares total ${share}% (must be 100%).</span>`);
+        ML.html('#documents', a.documents.length ? a.documents.map((d, i) => `<tr>
+          <td class="text-strong">${esc(d.label)}</td><td class="mono text-muted">${esc(d.fileName)}${d.fileSize ? ` (${Math.round(d.fileSize / 1024)} KB)` : ''}</td><td class="text-muted">${ML.fmtDate(d.uploadedAt)}</td>
+          <td>${d.verified === true ? ML.badge('verified') : d.verified === false ? ML.badge('rejected') : ML.badge('pending')}${d.note ? `<span class="sub">${esc(d.note)}</span>` : ''}</td>
+          <td>${finalized ? '' : `<form class="inline-form" data-doc="${i}"><input class="input" name="note" placeholder="Note" value="${esc(d.note || '')}"><button class="btn btn--primary btn--xs" name="verified" value="true">Verify</button><button class="btn btn--danger btn--xs" name="verified" value="false">Reject</button></form>`}</td></tr>`).join('') : ML.emptyRow(5, 'No documents uploaded.'));
+        ML.html('#consents', ML.dl([
+          ['Declaration of truth', a.consents.declarationTruth ? '✓ Certified' : '✗ Not certified'], ['Data privacy consent (R.A. 10173)', a.consents.dataPrivacyConsent ? '✓ Given' : '✗ Not given'],
+          ['CIC disclosure (R.A. 9510)', a.consents.cicDisclosureConsent ? '✓ Given' : a.productCodes.includes('CLIP') ? '✗ Required but not given' : 'Not applicable'], ['Electronic signature', esc(`${a.consents.signedName} · ${ML.fmtDate(a.consents.signedDate)}`)],
+        ], 2));
+        ML.text('#reviewerLine', a.reviewedById ? `Last reviewed by ${ML.db.userName(a.reviewedById)} · ${ML.fmtDateTime(a.reviewedAt)}` : 'Not yet reviewed');
+        const member = ML.db.get().members.find((m) => m.applicationId === a.id);
+        const pendingDocs = a.documents.filter((d) => d.verified !== true).length;
+        let actions = '';
+        if (finalized) actions = ML.alert('info', `This application has been finalized as <strong>${ML.statusLabel(a.status)}</strong>. No further actions are available.`);
+        else {
+          actions = `<label class="field"><span class="label">Remarks / message to applicant</span><textarea class="textarea" id="remarks" rows="3" placeholder="e.g. PSA birth certificate is unreadable; please re-upload a clear copy."></textarea><span class="hint">Required when flagging incomplete requirements, requesting corrections, or rejecting.</span></label>`;
+          if (a.status === 'submitted') actions += `<button class="btn btn--primary btn--block" data-review="start_review">Start review</button>`;
+          if (a.status === 'under_review') actions += `<div class="grid grid-2" style="gap:8px"><button class="btn btn--primary span-2" data-review="approve">✓ Approve application</button><button class="btn btn--warn" data-review="incomplete">Flag incomplete</button><button class="btn btn--secondary" data-review="correction">Request correction</button><button class="btn btn--danger span-2" data-review="reject">Reject application</button></div>${pendingDocs ? `<p class="text-xs text-warn">${pendingDocs} document(s) are not yet verified. All documents must be verified before approval.</p>` : ''}`;
+          if (a.status === 'incomplete' || a.status === 'correction_requested') actions += `<div class="stack-sm"><button class="btn btn--primary btn--block" data-review="resume">Resume review (requirements received)</button><button class="btn btn--danger btn--block" data-review="reject">Reject application</button></div>`;
+        }
+        ML.html('#decision', `${member ? ML.alert('success', `Member record created: <a href="member-profile.html?id=${member.id}">${member.memberNo}</a>`) : ''}${a.remarks ? `<p class="note-box"><strong>Current remarks:</strong> ${esc(a.remarks)}</p>` : ''}<div id="decisionMsg"></div>${actions}`);
+        ML.html('#history', ML.timeline(ML.db.historyFor(a.id)));
+      }
+
+      document.getElementById('page').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-review]');
+        if (btn) { const res = ML.db.reviewApplication(id, btn.dataset.review, (document.getElementById('remarks') || {}).value, user); if (res.error) ML.html('#decisionMsg', ML.alert('error', res.error)); else { render(); ML.html('#decisionMsg', ML.alert('success', res.success)); ML.toast(res.success, 'success'); } }
+        const docBtn = e.target.closest('form[data-doc] button');
+        if (docBtn) { e.preventDefault(); const f = docBtn.closest('form'); ML.db.verifyDocument(id, Number(f.dataset.doc), docBtn.value === 'true', f.elements.note.value.trim(), user); render(); ML.toast(docBtn.value === 'true' ? 'Document verified.' : 'Document rejected.', docBtn.value === 'true' ? 'success' : 'warn'); }
+      });
+      document.getElementById('page').addEventListener('submit', (e) => e.preventDefault());
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Application · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body>
+  <header id="portalHeader" class="portal-header"></header>
+  <main class="portal-main">
+    <div class="page-header"><div><p class="eyebrow">My Application</p><h1>Membership Application Status</h1><p>Monitor the progress of your KGI-MBA Form No. 01 submission.</p></div></div>
+    <div id="content"></div>
+  </main>
+  <footer class="footer">MutuaLink Member Portal · Kazama Grameen Inc. Mutual Benefit Association</footer>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const user = ML.renderPortalShell({ active: 'application', title: 'My Application' }); if (!user) return;
+      const esc = ML.esc;
+      function render() {
+        const apps = ML.db.get().applications.filter((a) => a.applicantUserId === user.id).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)); const a = apps[0];
+        if (!a) { ML.html('#content', `<section class="card"><div class="card__body"><div class="empty">No application on file for this account. <a href="apply.html">Apply for membership</a></div></div></section>`); return; }
+        const needsAction = a.status === 'incomplete' || a.status === 'correction_requested';
+        ML.html('#content', `<div class="grid grid-side--wide">
+          <div class="stack-lg">
+            <section class="card"><div class="card__header"><p class="card__title">Application ${esc(a.referenceNo)}</p>${ML.badge(a.status, 'badge--lg')}</div><div class="card__body">
+              ${ML.dl([['Applicant', esc(ML.fullName(a))], ['Branch', esc(ML.db.branchName(a.branchId))], ['Submitted', ML.fmtDateTime(a.submittedAt)], ['Plans applied for', esc(a.productCodes.join(', '))], ['Documents', `${a.documents.length} file(s) · ${a.documents.filter((d) => d.verified === true).length} verified`], ['Last update', ML.fmtDateTime(a.updatedAt)]], 3)}
+              ${a.remarks ? `<div class="mt-4">${ML.alert(a.status === 'approved' ? 'success' : a.status === 'rejected' ? 'error' : 'warn', `<strong>Staff remarks:</strong> ${esc(a.remarks)}`)}</div>` : ''}
+              <div class="btn-row mt-4"><a class="btn btn--secondary" href="receipt.html?ref=${encodeURIComponent(a.referenceNo)}">View digital receipt</a>${a.status === 'approved' ? '<a class="btn btn--primary" href="portal-loans.html">Go to my loans</a>' : ''}</div></div></section>
+            <section class="card"><div class="card__header"><p class="card__title">Document verification status</p></div><div class="card__body"><div class="list-divided">${a.documents.map((d) => `<div class="flex between"><span><span class="text-strong">${esc(d.label)}</span> <span class="mono text-muted">${esc(d.fileName)}</span>${d.note ? ` <span class="text-xs text-warn">— ${esc(d.note)}</span>` : ''}</span>${d.verified === true ? ML.badge('verified') : d.verified === false ? ML.badge('needs_reupload') : ML.badge('pending')}</div>`).join('')}</div></div></section>
+            ${needsAction ? `<section class="card"><div class="card__header"><div><p class="card__title">Resubmit your application</p><p class="card__desc">After addressing the remarks above, notify operations staff that your application is ready for another review</p></div></div><div class="card__body">
+              <form id="resubmitForm" class="stack-sm" novalidate><div id="resubmitMsg"></div><label class="field"><span class="label">Note to operations staff</span><textarea class="textarea" name="note" rows="3"></textarea><span class="hint">Describe what you corrected or which documents you have re-uploaded / submitted at the branch.</span></label><div><button class="btn btn--primary" type="submit">Resubmit for review</button></div></form></div></section>` : ''}
+          </div>
+          <section class="card"><div class="card__header"><p class="card__title">Status history</p></div><div class="card__body">${ML.timeline(ML.db.historyFor(a.id).map((h) => Object.assign({}, h, { by: null })))}</div></section>
+        </div>`);
+        const f = document.getElementById('resubmitForm');
+        if (f) f.addEventListener('submit', (e) => { e.preventDefault(); const res = ML.db.resubmit(a.id, f.elements.note.value.trim(), user); if (res.error) ML.html('#resubmitMsg', ML.alert('error', res.error)); else { render(); ML.toast(res.success, 'success'); } });
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>

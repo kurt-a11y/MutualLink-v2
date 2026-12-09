@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apply for membership · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body>
+  <header class="public-header">
+    <div class="public-header__inner">
+      <a class="logo" href="index.html"><span class="logo__mark">+</span><span><span class="logo__name">MutuaLink</span><span class="logo__sub">KGI-MBA</span></span></a>
+      <div class="flex text-sm"><a href="track.html">Track application</a><a href="login.html" id="portalLink">Sign in</a></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="mb-6">
+      <p class="eyebrow">Digital Membership Application Portal</p>
+      <h1 style="font-size:30px;font-weight:700" class="mt-1">KGI-MBA Form No. 01 — Application for Membership</h1>
+      <p class="text-sm text-muted mt-2" style="max-width:760px">Complete each section below. Required fields are marked with <b class="req">*</b>. Your progress is validated at every step so missing fields, invalid dates, and incomplete consent sections are caught before submission.</p>
+    </div>
+
+    <div id="applyWrap" class="grid grid-steps">
+      <ol class="stepper" id="stepper"></ol>
+
+      <!-- PHP: <form method="post" action="submit-application.php" enctype="multipart/form-data"> -->
+      <form id="applyForm" class="card card--pad" novalidate>
+        <p class="eyebrow" id="stepCounter">Section 1 of 7</p>
+        <h2 class="step-title" id="stepTitle">Applicant Information</h2>
+        <div id="formErrors" class="mt-4"></div>
+
+        <!-- Section 1: Applicant information -->
+        <section class="step stack mt-6" data-step="0">
+          <div class="form-grid form-grid--4">
+            <label class="field"><span class="label">Last name <b class="req">*</b></span><input class="input" name="lastName"></label>
+            <label class="field"><span class="label">First name <b class="req">*</b></span><input class="input" name="firstName"></label>
+            <label class="field"><span class="label">Middle name</span><input class="input" name="middleName"></label>
+            <label class="field"><span class="label">Suffix</span><input class="input" name="suffix" placeholder="Jr., Sr., III"></label>
+          </div>
+          <div class="form-grid form-grid--4">
+            <label class="field"><span class="label">Date of birth <b class="req">*</b></span><input class="input" type="date" name="birthDate"></label>
+            <label class="field"><span class="label">Place of birth</span><input class="input" name="birthPlace"></label>
+            <label class="field"><span class="label">Gender <b class="req">*</b></span><select class="select" name="gender"></select></label>
+            <label class="field"><span class="label">Civil status <b class="req">*</b></span><select class="select" name="civilStatus"></select></label>
+          </div>
+          <div class="form-grid form-grid--3">
+            <label class="field"><span class="label">Nationality <b class="req">*</b></span><input class="input" name="nationality" value="Filipino"></label>
+            <label class="field"><span class="label">Occupation / Source of livelihood</span><input class="input" name="occupation"></label>
+            <label class="field"><span class="label">Estimated monthly income (PHP)</span><input class="input" type="number" min="10000" step="1" name="monthlyIncome"></label>
+          </div>
+          <fieldset class="box">
+            <legend>Residential address</legend>
+            <div class="form-grid form-grid--5">
+              <label class="field span-2"><span class="label">House no. / Street <b class="req">*</b></span><input class="input" name="address"></label>
+              <label class="field"><span class="label">Barangay</span><input class="input" name="barangay"></label>
+              <label class="field"><span class="label">City / Municipality <b class="req">*</b></span><input class="input" name="city"></label>
+              <label class="field"><span class="label">Province <b class="req">*</b></span><input class="input" name="province"></label>
+            </div>
+            <div class="form-grid form-grid--3 mt-4">
+              <label class="field"><span class="label">ZIP code</span><input class="input" name="zipCode"></label>
+              <label class="field"><span class="label">Mobile number <b class="req">*</b></span><input class="input" name="mobile" inputmode="numeric" maxlength="11"><span class="hint">11 digits, e.g. 09171234567</span></label>
+              <label class="field"><span class="label">Email address <b class="req">*</b></span><input class="input" type="email" name="email"><span class="hint">Used as your MutuaLink portal username.</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="box box--accent" id="portalAccess">
+            <legend>Portal access</legend>
+            <p class="text-xs text-muted mb-4">Create a password so you can sign in later to monitor your application status and, once approved, your loan records.</p>
+            <div class="form-grid">
+              <label class="field"><span class="label">Password <b class="req">*</b></span><input class="input" type="password" name="password" autocomplete="new-password"><span class="hint">Minimum of 8 characters.</span></label>
+              <label class="field"><span class="label">Confirm password <b class="req">*</b></span><input class="input" type="password" name="confirmPassword" autocomplete="new-password"></label>
+            </div>
+          </fieldset>
+        </section>
+
+        <!-- Section 2: Branch & plans -->
+        <section class="step stack mt-6" data-step="1">
+          <label class="field"><span class="label">KGI-MBA Branch <b class="req">*</b></span><select class="select" name="branchId" id="branchSelect"></select><span class="hint">Select the branch nearest to your residence or where your Grameen center meets.</span></label>
+          <div>
+            <p class="label">Membership plans &amp; insurance products <b class="req">*</b></p>
+            <div class="grid grid-2" id="productList" style="gap:12px"></div>
+            <p class="text-sm mt-3" id="premiumTotal"></p>
+          </div>
+        </section>
+
+        <!-- Section 3: Spouse & dependents -->
+        <section class="step stack mt-6" data-step="2">
+          <fieldset class="box hidden" id="spouseBox">
+            <legend>Legal spouse information</legend>
+            <div class="form-grid form-grid--3">
+              <label class="field"><span class="label">Last name <b class="req">*</b></span><input class="input" name="spouseLastName"></label>
+              <label class="field"><span class="label">First name <b class="req">*</b></span><input class="input" name="spouseFirstName"></label>
+              <label class="field"><span class="label">Middle name</span><input class="input" name="spouseMiddleName"></label>
+              <label class="field"><span class="label">Date of birth</span><input class="input" type="date" name="spouseBirthDate"></label>
+              <label class="field"><span class="label">Occupation</span><input class="input" name="spouseOccupation"></label>
+              <label class="field"><span class="label">Contact no.</span><input class="input" name="spouseContactNo"></label>
+            </div>
+          </fieldset>
+          <div class="alert alert--info" id="spouseNote">Spouse information is only required for married applicants. Your civil status is recorded as <strong id="civilEcho">not set</strong>.</div>
+          <div>
+            <div class="flex between mb-2"><p class="label" style="margin:0">Dependents (children / qualified dependents)</p><button class="btn btn--secondary btn--sm" data-action="add-dependent">+ Add dependent</button></div>
+            <div class="stack-sm" id="dependentsList"></div>
+          </div>
+        </section>
+
+        <!-- Section 4: Beneficiaries -->
+        <section class="step stack mt-6" data-step="3">
+          <div class="alert alert--info">Designate at least one <strong>primary</strong> beneficiary. Shares of primary beneficiaries must total 100%. Secondary beneficiaries receive benefits only if no primary beneficiary survives.</div>
+          <div>
+            <div class="flex between mb-2"><p class="label" style="margin:0">Primary beneficiaries <b class="req">*</b></p><button class="btn btn--secondary btn--sm" data-action="add-beneficiary" data-type="primary">+ Add primary</button></div>
+            <div class="stack-sm" id="primaryList"></div>
+          </div>
+          <div>
+            <div class="flex between mb-2"><p class="label" style="margin:0">Secondary beneficiaries</p><button class="btn btn--secondary btn--sm" data-action="add-beneficiary" data-type="secondary">+ Add secondary</button></div>
+            <div class="stack-sm" id="secondaryList"></div>
+          </div>
+        </section>
+
+        <!-- Section 5: Supporting documents -->
+        <section class="step stack mt-6" data-step="4">
+          <div class="alert alert--info">Upload clear scans or photos of your requirements. Accepted formats: JPG, PNG, PDF (max 5 MB each). In this Sprint 1 prototype, file metadata is recorded for verification.</div>
+          <div class="stack-sm" id="docsList"></div>
+        </section>
+
+        <!-- Section 6: Declarations & consent -->
+        <section class="step stack mt-6" data-step="5">
+          <label class="check"><input type="checkbox" name="declarationTruth"><span><strong>Declaration.</strong> I hereby apply for membership with Kazama Grameen Inc. Mutual Benefit Association and certify that all information provided in this application (KGI-MBA Form No. 01) is true, correct, and complete to the best of my knowledge. I understand that any misrepresentation may be grounds for denial of this application or termination of membership and forfeiture of benefits.</span></label>
+          <label class="check"><input type="checkbox" name="dataPrivacyConsent"><span><strong>Data Privacy Consent (Republic Act No. 10173).</strong> I consent to the collection, processing, storage, and sharing of my personal and sensitive personal information, and that of my spouse, dependents, and beneficiaries, by KGI-MBA for purposes of membership evaluation, administration of benefits, loan monitoring, regulatory reporting, and other legitimate purposes, in accordance with the Data Privacy Act of 2012 and its implementing rules. I understand my rights as a data subject, including the right to access, correct, and object to the processing of my data.</span></label>
+          <label class="check" id="cicCheck"><input type="checkbox" name="cicDisclosureConsent"><span><strong>Credit Information Disclosure (Republic Act No. 9510).</strong> <span id="cicLead">Applicable where relevant: </span>I acknowledge that KGI-MBA, as a submitting entity, may be required to disclose my basic credit data to the Credit Information Corporation (CIC) and its accredited bureaus in accordance with the Credit Information System Act, and I authorize such disclosure where applicable.</span></label>
+          <div class="form-grid">
+            <label class="field"><span class="label">Electronic signature (type your full name) <b class="req">*</b></span><input class="input" name="signedName" placeholder="e.g. Juana M. Dela Cruz"></label>
+            <label class="field"><span class="label">Date signed</span><input class="input" id="signedDate" disabled></label>
+          </div>
+        </section>
+
+        <!-- Section 7: Review & submit -->
+        <section class="step stack mt-6" data-step="6"><div class="stack" id="reviewBox"></div></section>
+
+        <div class="step-nav">
+          <button class="btn btn--secondary" id="backBtn" data-action="back">← Back</button>
+          <span>
+            <button class="btn btn--primary" id="nextBtn" data-action="next">Continue →</button>
+            <button class="btn btn--primary hidden" id="submitBtn" data-action="submit">Submit application</button>
+          </span>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <footer class="footer">MutuaLink · Kazama Grameen Inc. Mutual Benefit Association</footer>
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () { const u = ML.session.get(); if (u) { const a = document.getElementById('portalLink'); a.textContent = 'My portal'; a.href = ML.session.homeFor(u.role); } })();
+  </script>
+  <script src="./js/application-form.js" defer></script>
+</body>
+</html>

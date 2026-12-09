@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital receipt · MutuaLink</title>
+  <link rel="stylesheet" href="css/mutualink.css">
+</head>
+<body>
+  <header class="public-header print-hidden">
+    <div class="public-header__inner">
+      <a class="logo" href="index.html"><span class="logo__mark">+</span><span><span class="logo__name">MutuaLink</span><span class="logo__sub">KGI-MBA</span></span></a>
+      <div class="btn-row"><button class="btn btn--secondary" data-print>Print receipt</button><a class="btn btn--primary" href="login.html?next=portal.html">Sign in to track</a></div>
+    </div>
+  </header>
+
+  <main class="container container--narrow" id="receipt"></main>
+
+  <script src="js/mutualink.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    (function () {
+      const ref = ML.qs('ref');
+      const db = ML.db.get();
+      const app = db.applications.find((a) => a.referenceNo === ref) || (!ref ? db.applications.slice().sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0] : null);
+      if (!app) { ML.html('#receipt', ML.alert('error', 'Receipt not found. Please check the reference number.')); return; }
+      const branch = ML.db.branch(app.branchId); const user = ML.db.user(app.applicantUserId);
+      ML.html('#receipt', `
+        <div class="receipt">
+          <div class="receipt__top">
+            <div><p class="eyebrow">Digital Receipt</p><h1 style="font-size:24px;font-weight:700" class="mt-1">Membership Application Received</h1><p class="text-sm text-muted mt-1">${ML.ORG}</p></div>
+            <div class="checkmark">✓</div>
+          </div>
+          <div class="receipt__ref"><p class="label" style="color:var(--brand-800)">Application reference number</p><strong>${ML.esc(app.referenceNo)}</strong><p class="text-xs mt-2" style="color:var(--brand-800)">Keep this number. You will need it with your last name to track your application.</p></div>
+          ${ML.dl([
+            ['Applicant', ML.esc(ML.fullName(app))], ['Current status', ML.badge(app.status)],
+            ['Branch', ML.esc(branch ? `${branch.name} · ${branch.address}` : '—')], ['Date & time submitted', ML.fmtDateTime(app.submittedAt)],
+            ['Plans applied for', ML.esc(app.productCodes.join(', '))], ['Documents attached', `${app.documents.length} file(s)`],
+            ['Portal username', `<span class="mono">${ML.esc(user ? user.username : '—')}</span>`], ['Electronically signed by', ML.esc(`${app.consents.signedName} · ${app.consents.signedDate}`)],
+          ], 2)}
+          <div class="note-box mt-6"><p class="text-strong">What happens next</p><ol>
+            <li>KGI-MBA operations staff at your branch will review your information and verify your uploaded documents.</li>
+            <li>You will be notified in your MutuaLink portal if any requirement is incomplete or needs correction.</li>
+            <li>Once approved, your member number is issued and you gain access to the Loan Monitoring module.</li></ol></div>
+          <div class="btn-row mt-6 print-hidden">
+            <a class="btn btn--secondary" href="track.html?ref=${encodeURIComponent(app.referenceNo)}&lastName=${encodeURIComponent(app.lastName)}">Track application status</a>
+            <a class="btn btn--primary" href="login.html?next=portal.html">Open my portal</a>
+          </div>
+        </div>`);
+    })();
+  </script>
+</body>
+</html>
